@@ -59,6 +59,18 @@ jobs:
           make -C kernel-src O=out ARCH=arm64 LLVM=-21 INSTALL_MOD_PATH=modules_install modules_install
           find kernel-src/out/modules_install/lib/modules -type l \( -name build -o -name source \) -delete
 
+      - name: Strip debug symbols from modules
+        run: |
+          set -euo pipefail
+          STRIP=llvm-strip-21
+          command -v "$STRIP"
+          MODROOT=kernel-src/out/modules_install/lib/modules
+          find "$MODROOT" -type f -name '*.ko' -print0 | while IFS= read -r -d '' module; do
+            "$STRIP" --strip-debug "$module"
+          done
+          echo "Remaining kernel modules: $(find "$MODROOT" -type f -name '*.ko' | wc -l)"
+          du -sh "$MODROOT"
+
       - name: Export kernel config
         run: cp kernel-src/out/.config kernel-src/out/kernel.config
 
@@ -67,11 +79,9 @@ jobs:
         with:
           name: SONIWIYU-Kernel-7.3.5
           path: |
-            kernel-src/out/arch/arm64/boot/Image*
+            kernel-src/out/arch/arm64/boot/Image.gz
             kernel-src/out/arch/arm64/boot/dts/qcom/msm8937-xiaomi-land.dtb
             kernel-src/out/arch/arm64/boot/dts/qcom/msm8917-xiaomi-rolex.dtb
-            kernel-src/out/System.map
-            kernel-src/out/Module.symvers
             kernel-src/out/kernel.config
             kernel-src/out/modules_install/
           if-no-files-found: error
