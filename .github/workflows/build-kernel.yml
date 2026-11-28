@@ -2,6 +2,9 @@ name: SONIWIYU Kernel Build
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - add-anykernel3-installer
 
 permissions:
   contents: read
