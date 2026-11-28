@@ -27,7 +27,7 @@ jobs:
         run: |
           wget -qO llvm.sh https://apt.llvm.org/llvm.sh
           sudo bash llvm.sh 21
-          sudo apt-get install -y clang-21 lld-21 llvm-21
+          sudo apt-get install -y clang-21 lld-21 llvm-21 zip
 
       - name: Download kernel source
         run: |
@@ -84,5 +84,43 @@ jobs:
             kernel-src/out/arch/arm64/boot/dts/qcom/msm8917-xiaomi-rolex.dtb
             kernel-src/out/kernel.config
             kernel-src/out/modules_install/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Checkout pinned AnyKernel3 template
+        uses: actions/checkout@v4
+        with:
+          repository: osm0sis/AnyKernel3
+          ref: 41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
+          path: anykernel3
+
+      - name: Prepare combined land/rolex installer
+        run: |
+          set -euo pipefail
+          cp kernel/anykernel.sh anykernel3/anykernel.sh
+          cp kernel-src/out/arch/arm64/boot/Image.gz anykernel3/Image.gz
+          cp kernel-src/out/arch/arm64/boot/dts/qcom/msm8937-xiaomi-land.dtb anykernel3/dtb_land
+          cp kernel-src/out/arch/arm64/boot/dts/qcom/msm8917-xiaomi-rolex.dtb anykernel3/dtb_rolex
+          test -s anykernel3/Image.gz
+          test -s anykernel3/dtb_land
+          test -s anykernel3/dtb_rolex
+          rm -rf anykernel3/.git anykernel3/README.md
+          find anykernel3 -name placeholder -type f -delete
+          (
+            cd anykernel3
+            zip -qr9 "$GITHUB_WORKSPACE/SONIWIYU-Kernel-7.3.5-AnyKernel3.zip" . -x '.git/*' 'README.md' '*placeholder'
+          )
+          unzip -Z1 SONIWIYU-Kernel-7.3.5-AnyKernel3.zip | grep -Fx 'anykernel.sh'
+          unzip -Z1 SONIWIYU-Kernel-7.3.5-AnyKernel3.zip | grep -Fx 'Image.gz'
+          unzip -Z1 SONIWIYU-Kernel-7.3.5-AnyKernel3.zip | grep -Fx 'dtb_land'
+          unzip -Z1 SONIWIYU-Kernel-7.3.5-AnyKernel3.zip | grep -Fx 'dtb_rolex'
+          unzip -Z1 SONIWIYU-Kernel-7.3.5-AnyKernel3.zip | grep -Fx 'META-INF/com/google/android/update-binary'
+          ls -lh SONIWIYU-Kernel-7.3.5-AnyKernel3.zip
+
+      - name: Upload flashable AnyKernel3 installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: SONIWIYU-Kernel-7.3.5-AnyKernel3
+          path: SONIWIYU-Kernel-7.3.5-AnyKernel3.zip
           if-no-files-found: error
           retention-days: 14
